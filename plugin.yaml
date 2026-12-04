@@ -1,0 +1,10 @@
+name: enspace
+version: 0.1.0
+description: "Skills para usar e configurar o Enspace pelo agente"
+manifest_version: 2
+author: Enlighten-Brasil
+license: MIT
+homepage: https://github.com/Enlighten-Brasil/en-agent-kit
+tags: [enspace]
+# Validado nesta versão: skill registrada por plugin entra no índice de skills do agente.
+requires_hermes: ">=0.23.6"

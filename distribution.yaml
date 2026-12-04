@@ -1,0 +1,11 @@
+name: enspace-usuario
+version: 0.1.0
+description: "Agente de quem usa o Enspace: trabalha e configura o Enspace conversando"
+hermes_requires: ">=0.23.6"
+author: "Enlighten-Brasil"
+license: "Proprietary"
+# Só estes caminhos vão para o perfil instalado. As skills chegam pelo plugin
+# `enspace` (README): levadas também aqui, apareceriam duas vezes no índice.
+distribution_owned:
+  - SOUL.md
+  - config.yaml

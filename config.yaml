@@ -1,0 +1,7 @@
+# Perfil de quem usa o Enspace. O modelo é escolha de cada um
+# (`hermes -p enspace-usuario model`), e as conexões com as instâncias do
+# Enspace não ficam neste arquivo.
+plugins:
+  # Liga o plugin quando ele for instalado neste perfil (README).
+  enabled:
+    - enspace
