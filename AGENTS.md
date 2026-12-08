@@ -23,16 +23,20 @@ o que é interno da empresa ficam fora daqui.
 - Licença MIT (`LICENSE` e `plugin.yaml`): o que é público tem licença
   aberta (o teste confere).
 - Antes do PR: `python -m unittest discover -s tests`,
-  `hermes plugins validate .` e `hermes plugins doctor . --ci`.
+  `python scripts/check_public.py --org-names`, `hermes plugins validate .`
+  e `hermes plugins doctor . --ci`.
 
 ## Regras obrigatórias
 
 - **KIT-01** Skill fica em `skills/<nome>/SKILL.md`, no formato Agent
   Skills: `name` igual ao nome da pasta, com o prefixo `enspace-`;
-  `description` começa com "Use when" e tem até 60 caracteres
+  `description` entre aspas duplas, como string JSON válida, começa com
+  "Use when" e tem até 60 caracteres. O Hermes lê o cabeçalho como YAML, e
+  um cabeçalho que ele recusa derruba o plugin inteiro
   (`tests/test_repo.py` confere).
 - **KIT-02** Skill é portável: o corpo não manda usar ferramenta, comando
-  nem diretiva do Hermes, nem cita tool com o prefixo de um cliente
+  (também em bloco de código) nem diretiva do Hermes, nem cita tool com o
+  prefixo de um cliente
   (`mcp__…`). O que só vale no Hermes fica numa seção cujo título cita o
   Hermes ("No Hermes") (`tests/test_repo.py` confere).
 - **KIT-03** Credencial (API key, token, senha) não entra no repositório
@@ -55,8 +59,10 @@ o que é interno da empresa ficam fora daqui.
 - **KIT-09** Skill ensina a usar o Enspace com as palavras da tela. As
   fontes são a documentação de usuário (o `en-docs`, que tem site público) e
   as ferramentas que o MCP oferece; o código do Enspace não é fonte. A skill
-  não cita código, caminho de arquivo, variável de ambiente, nome interno de
-  tipo ou de permissão, issue, PR nem plano de desenvolvimento, nem promete
+  não cita código, caminho de arquivo, variável de ambiente (a exceção são
+  as `ENSPACE_*` que o usuário guarda no perfil, como a chave do MCP), nome
+  interno de tipo ou de permissão, issue, PR nem plano de desenvolvimento,
+  nem promete
   o que ainda não existe. Os nomes internos que o MCP devolve (os tipos de
   campo) aparecem só na tabela `references/nomes-da-tela.md` da skill, ao
   lado do nome da tela (`tests/test_repo.py` confere).

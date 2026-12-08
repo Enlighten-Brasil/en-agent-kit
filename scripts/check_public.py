@@ -48,19 +48,22 @@ RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
 )
 
 # Uma consulta só, dentro do limite de nós do GraphQL do GitHub. Revisão apagada do
-# histórico de edição volta com `deletedAt` e sem `diff`.
+# histórico de edição volta com `deletedAt` e sem `diff`. Cada lista traz o `totalCount`:
+# a que passou do limite sai num aviso, porque o resto dela não foi conferido.
 QUERY = """
 query($owner: String!, $name: String!) {
   repository(owner: $owner, name: $name) {
     description homepageUrl
     issues(first: 100) { totalCount nodes { number title body
-      userContentEdits(first: 10) { nodes { diff deletedAt } }
-      comments(first: 50) { nodes { body userContentEdits(first: 10) { nodes { diff deletedAt } } } } } }
+      userContentEdits(first: 10) { totalCount nodes { diff deletedAt } }
+      comments(first: 50) { totalCount nodes { body
+        userContentEdits(first: 10) { totalCount nodes { diff deletedAt } } } } } }
     pullRequests(first: 100) { totalCount nodes { number title body
-      userContentEdits(first: 10) { nodes { diff deletedAt } }
-      comments(first: 50) { nodes { body userContentEdits(first: 10) { nodes { diff deletedAt } } } }
-      reviews(first: 20) { nodes { body comments(first: 50) { nodes { body } } } } } }
-    defaultBranchRef { target { ... on Commit { history(first: 100) { nodes {
+      userContentEdits(first: 10) { totalCount nodes { diff deletedAt } }
+      comments(first: 50) { totalCount nodes { body
+        userContentEdits(first: 10) { totalCount nodes { diff deletedAt } } } }
+      reviews(first: 20) { totalCount nodes { body comments(first: 50) { totalCount nodes { body } } } } } }
+    defaultBranchRef { target { ... on Commit { history(first: 100) { totalCount nodes {
       oid message author { email } committer { email } } } } } }
   }
 }
@@ -173,12 +176,26 @@ def org_private_names() -> frozenset[str]:
     return frozenset(repo["name"] for repo in repos)
 
 
+def truncated(node: object, where: str = "repositório") -> list[str]:
+    """Cada lista que o GitHub cortou (`totalCount` maior que os itens que vieram)."""
+    if isinstance(node, list):
+        return [cut for item in node for cut in truncated(item, where)]
+    if not isinstance(node, dict):
+        return []
+    where = f"#{node['number']}" if "number" in node else where
+    cuts = []
+    for key, value in node.items():
+        items = value.get("nodes") if isinstance(value, dict) else None
+        if isinstance(items, list) and (value.get("totalCount") or 0) > len(items):
+            cuts.append(f"{where}, {key}: {len(items)} de {value['totalCount']}")
+        cuts += truncated(value, where)
+    return cuts
+
+
 def fetch_github() -> dict:
     data = json.loads(_gh("api", "graphql", "-f", f"query={QUERY}", "-F", f"owner={ORG}", "-F", f"name={REPO}"))
-    repo = data["data"]["repository"]
-    for key in ("issues", "pullRequests"):
-        if repo[key]["totalCount"] > len(repo[key]["nodes"]):
-            print(f"aviso: só os primeiros {len(repo[key]['nodes'])} de {key} foram conferidos", file=sys.stderr)
+    for cut in truncated(data["data"]["repository"]):
+        print(f"aviso: lista cortada, o resto dela não foi conferido: {cut}", file=sys.stderr)
     return data["data"]
 
 

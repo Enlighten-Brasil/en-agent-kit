@@ -123,6 +123,13 @@ class GitHub(unittest.TestCase):
         self.assertEqual(where, ["PR #9", "PR #9, comentário de revisão", "commit abc1234, autoria",
                                  "issue #1, comentário", "issue #1, revisão antiga"])
 
+    def test_cut_lists_are_reported(self):
+        data = {"issues": {"totalCount": 1, "nodes": [{
+                    "number": 3, "comments": {"totalCount": 60, "nodes": [{"body": ""}] * 50}}]},
+                "defaultBranchRef": {"target": {"history": {"totalCount": 130, "nodes": [{}] * 100}}}}
+        self.assertEqual(CHECK.truncated(data), ["#3, comments: 50 de 60", "repositório, history: 100 de 130"])
+        self.assertEqual(CHECK.truncated(GITHUB["repository"]), [])
+
     def test_deleted_revision_is_not_reported(self):
         found = [f.excerpt for f in CHECK.scan_github(GITHUB) if f.where == "issue #1, revisão antiga"]
         self.assertEqual(found, [j("cliente", ".enspace", ".io")])

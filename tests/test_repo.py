@@ -4,6 +4,7 @@
 """
 
 import importlib.util
+import json
 import re
 import sys
 import tempfile
@@ -36,7 +37,8 @@ HERMES_MARKERS = [
     (re.compile(r"`(%s)`|\b(%s)\(" % ("|".join(sorted(HERMES_TOOLS)), "|".join(sorted(HERMES_TOOLS)))),
      "ferramenta do Hermes"),
     (re.compile(r"\bmcp__\w+"), "nome de tool com o prefixo de um cliente"),
-    (re.compile(r"`hermes\s"), "comando do Hermes"),
+    # Comando costuma ir em bloco de código, sem crase na linha.
+    (re.compile(r"`hermes\s|^\s*(?:\$\s+)?hermes\s+[a-z]", re.MULTILINE), "comando do Hermes"),
     (re.compile(r"\bMEDIA:"), "entrega de arquivo do Hermes"),
     (re.compile(r"^::[a-z][\w-]*\{", re.MULTILINE), "diretiva do app do Hermes"),
 ]
@@ -49,6 +51,21 @@ SCREEN_LANGUAGE = [
     (re.compile(r"[\w.-]+#\d+|(?<![\w&])#\d+\b"), "referência a issue ou PR"),
     (re.compile(r"(?i)\b(?:pull request|deploy|commit)\b"), "termo de desenvolvimento"),
 ]
+
+
+# O Hermes lê o cabeçalho como YAML, e um cabeçalho que ele recusa derruba o plugin inteiro. Entre aspas
+# duplas e válida como string JSON, a descrição é YAML válido, e a biblioteca padrão consegue conferir.
+QUOTED_DESCRIPTION = re.compile(r'^description:[ \t]*(".*")[ \t]*$', re.MULTILINE)
+
+
+def quoted_description(header: str) -> str | None:
+    """A `description` do cabeçalho, se ela vem entre aspas duplas válidas; senão, None."""
+    match = QUOTED_DESCRIPTION.search(header)
+    try:
+        value = json.loads(match.group(1)) if match else None
+    except ValueError:
+        return None
+    return value if isinstance(value, str) else None
 
 
 def simple_yaml(text: str) -> dict:
@@ -102,9 +119,11 @@ def skill_problems(skill_dir: Path) -> list[str]:
         problems.append("name diferente do nome da pasta")
     if not SKILL_NAME.match(skill_dir.name) or len(skill_dir.name) > 64:
         problems.append("nome fora do padrão enspace-<nome>")
-    description = header.get("description", "")
+    description = quoted_description(match.group(1))
+    if description is None:
+        problems.append("description sem aspas duplas válidas")
     # O índice de skills do Hermes corta a descrição em 60 caracteres.
-    if not description.startswith("Use when ") or len(description) > 60:
+    elif not description.startswith("Use when ") or len(description) > 60:
         problems.append("descrição fora do padrão")
     portable = outside_hermes_sections(body)
     problems += [what for pattern, what in HERMES_MARKERS if pattern.search(portable)]
@@ -144,8 +163,9 @@ class Plugin(unittest.TestCase):
         self.assertEqual(yaml_value(distribution, "version"), version)
 
     def test_public_repository_has_an_open_license(self):
-        # O repositório é público, e o que é público tem licença aberta.
+        # O repositório é público, e o que é público tem licença aberta: o plugin e o perfil.
         self.assertEqual(yaml_value(self.MANIFEST, "license"), "MIT")
+        self.assertEqual(yaml_value((ROOT / "distribution.yaml").read_text(encoding="utf-8"), "license"), "MIT")
         self.assertTrue((ROOT / "LICENSE").read_text(encoding="utf-8").startswith("MIT License\n"))
 
     def test_registers_each_skill_with_its_description(self):
@@ -192,7 +212,8 @@ class Skills(unittest.TestCase):
             self.assertEqual(skill_problems(skill_md.parent), [], skill_md.parent.name)
 
     def test_valid_skill_passes(self):
-        body = "Use `getMyTasks` do MCP.\n\n## No Hermes\n\nAbra com `skill_view` e veja `hermes plugins list`.\n"
+        body = ("Use `getMyTasks` do MCP.\n\n## No Hermes\n\nAbra com `skill_view` e veja `hermes plugins list`.\n\n"
+                "```bash\nhermes plugins install x --enable\n```\n")
         with tempfile.TemporaryDirectory() as tmp:
             folder = write_skill(Path(tmp), "enspace-tarefas", "Use when listing tasks.", body)
             self.assertEqual(skill_problems(folder), [])
@@ -213,12 +234,26 @@ class Skills(unittest.TestCase):
                         f"name: {folder_name}", f"name: {header_name}"), encoding="utf-8")
                 self.assertIn(problem, skill_problems(folder))
 
+    def test_header_that_the_yaml_refuses_is_reported(self):
+        # As duas formas derrubam o plugin no Hermes: dois-pontos sem aspas e aspa sem fechar.
+        for line in ("description: Use when x: y", 'description: "Use when x'):
+            with self.subTest(line=line), tempfile.TemporaryDirectory() as tmp:
+                folder = write_skill(Path(tmp), "enspace-a", "Use when x.")
+                skill_md = folder / "SKILL.md"
+                skill_md.write_text(skill_md.read_text(encoding="utf-8").replace('description: "Use when x."', line),
+                                    encoding="utf-8")
+                self.assertIn("description sem aspas duplas válidas", skill_problems(folder))
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(skill_problems(write_skill(Path(tmp), "enspace-a", "Use when x: y.")), [])
+
     def test_hermes_specifics_outside_a_hermes_section_are_reported(self):
         cases = {
             "Pergunte com `clarify`.": "ferramenta do Hermes",
             "Chame skill_view(\"x\").": "ferramenta do Hermes",
             "Use `mcp__enspace__getMyTasks`.": "nome de tool com o prefixo de um cliente",
             "Rode `hermes plugins list`.": "comando do Hermes",
+            "```bash\nhermes plugins install x --enable\n```": "comando do Hermes",
+            "```bash\n$ hermes skills list\n```": "comando do Hermes",
             "Entregue com MEDIA:/tmp/a.png.": "entrega de arquivo do Hermes",
             "::enspace-task{ref=\"X\"}": "diretiva do app do Hermes",
         }

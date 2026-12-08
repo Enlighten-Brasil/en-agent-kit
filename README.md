@@ -54,6 +54,7 @@ Enspace, então o agente precisa do MCP da instância conectado.
 python -m unittest discover -s tests   # só a biblioteca padrão do Python
 hermes plugins validate .              # checagens de admissão do catálogo do Hermes
 hermes plugins doctor . --ci           # carrega o plugin como o Hermes carrega
+python scripts/check_public.py --org-names   # os arquivos, com os nomes da organização
 ```
 
 Antes de publicar qualquer texto aqui (issue, PR, comentário), confira:
