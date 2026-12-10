@@ -18,7 +18,9 @@ o que é interno da empresa ficam fora daqui.
   ticket (o código pode vir abreviado: o prefixo e os primeiros caracteres);
   sem ticket, `<type>(<escopo>): <descrição>`. O PR cita a issue com
   `Refs #N`. Merge por merge commit, com o título do PR como assunto
-  (`gh pr merge <n> --merge --subject "<título do PR> (#<n>)"`); squash e
+  (`gh pr merge <n> --merge --subject "$(gh pr view <n> --json title -q
+  .title) (#<n>)"`, que lê o título sem o shell interpretar crase nem
+  `$(...)` dele); squash e
   rebase não são usados, para os commits da branch entrarem na `main` com o
   autor e a data de cada um.
 - A versão do `plugin.yaml` e a do `distribution.yaml` andam juntas (o teste
