@@ -17,7 +17,10 @@ o que é interno da empresa ficam fora daqui.
 - Commit e título do PR: `<type>(<escopo>): <TICKET> <descrição>` quando há
   ticket (o código pode vir abreviado: o prefixo e os primeiros caracteres);
   sem ticket, `<type>(<escopo>): <descrição>`. O PR cita a issue com
-  `Refs #N`. Merge por squash, com o título do PR como mensagem.
+  `Refs #N`. Merge por merge commit, com o título do PR como assunto
+  (`gh pr merge <n> --merge --subject "<título do PR> (#<n>)"`); squash e
+  rebase não são usados, para os commits da branch entrarem na `main` com o
+  autor e a data de cada um.
 - A versão do `plugin.yaml` e a do `distribution.yaml` andam juntas (o teste
   confere).
 - Licença MIT (`LICENSE` e `plugin.yaml`): o que é público tem licença
@@ -84,7 +87,8 @@ o que é interno da empresa ficam fora daqui.
   - Editar não apaga a versão anterior: o histórico de edição é público.
     Achado num texto publicado se corrige editando e apagando a revisão
     antiga na tela do GitHub; depois, o `--github` confere.
-  - O squash grava o e-mail de quem abriu o PR. A conta que abre PR aqui
+  - O merge commit grava como autor quem faz o merge, com o e-mail
+    principal da conta. A conta que abre PR ou faz o merge aqui
     usa o e-mail privado do GitHub (Settings > Emails > "Keep my email
     addresses private"), e o commit local usa o endereço `noreply` dela; o
     `--github` confere a autoria dos commits da `main`.
